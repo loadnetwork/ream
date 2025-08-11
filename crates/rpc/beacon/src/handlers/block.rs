@@ -10,6 +10,7 @@ use ream_beacon_api_types::{
         BeaconResponse, BeaconVersionedResponse, DataResponse, RootResponse, SSZ_CONTENT_TYPE,
     },
 };
+use ream_chain_beacon::beacon_chain::BeaconChain;
 use ream_consensus_beacon::{
     electra::{beacon_block::SignedBeaconBlock, beacon_state::BeaconState},
     genesis::Genesis,
@@ -17,8 +18,10 @@ use ream_consensus_beacon::{
 use ream_consensus_misc::constants::beacon::{
     WHISTLEBLOWER_REWARD_QUOTIENT, genesis_validators_root,
 };
+use ream_network_manager::p2p_sender::P2PSender;
 use ream_network_spec::networks::beacon_network_spec;
 use ream_storage::{
+    cache::CachedDB,
     db::ReamDB,
     tables::{Field, Table},
 };
@@ -314,4 +317,16 @@ pub async fn get_blind_block(
             .body(blinded_beacon_block.as_ssz_bytes())),
         _ => Ok(HttpResponse::Ok().json(BeaconVersionedResponse::new(blinded_beacon_block))),
     }
+}
+
+#[post("/beacon/blocks")]
+pub async fn publish_block_v2(
+    _req: HttpRequest,
+    //  query: Query<PublishBlockQuery>,
+    // body: Bytes,
+    _beacon_chain: Data<BeaconChain>,
+    _p2p_sender: Data<P2PSender>,
+    _cached_db: Data<CachedDB>,
+) -> Result<impl Responder, ApiError> {
+    Ok(HttpResponse::Ok().finish())
 }

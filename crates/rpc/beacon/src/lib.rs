@@ -3,6 +3,7 @@ use std::sync::Arc;
 use actix_web::{App, HttpServer, middleware, web::Data};
 use config::RpcServerConfig;
 use ream_execution_engine::ExecutionEngine;
+use ream_network_manager::p2p_sender::P2PSender;
 use ream_operation_pool::OperationPool;
 use ream_p2p::network_state::NetworkState;
 use ream_storage::db::ReamDB;
@@ -21,6 +22,7 @@ pub async fn start_server(
     network_state: Arc<NetworkState>,
     operation_pool: Arc<OperationPool>,
     execution_engine: Option<ExecutionEngine>,
+    p2p_sender: Arc<P2PSender>,
 ) -> std::io::Result<()> {
     info!(
         "starting HTTP server on {:?}",
@@ -34,6 +36,7 @@ pub async fn start_server(
             .app_data(Data::new(network_state.clone()))
             .app_data(Data::new(operation_pool.clone()))
             .app_data(Data::new(execution_engine.clone()))
+            .app_data(Data::new(p2p_sender.clone())) // new line
             .configure(register_routers)
     })
     .bind(server_config.http_socket_address)?

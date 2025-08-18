@@ -4,7 +4,7 @@ use crate::handlers::{
     blob_sidecar::get_blob_sidecars,
     block::{
         get_blind_block, get_block_attestations, get_block_from_id, get_block_rewards,
-        get_block_root, get_genesis, post_sync_committee_rewards,
+        get_block_root, get_genesis, post_block_v2, post_sync_committee_rewards,
     },
     committee::get_committees,
     header::{get_headers, get_headers_from_block},
@@ -66,5 +66,6 @@ pub fn register_beacon_routes(cfg: &mut ServiceConfig) {
 
 pub fn register_beacon_routes_v2(cfg: &mut ServiceConfig) {
     cfg.service(get_block_attestations)
-        .service(get_block_from_id);
+        .service(get_block_from_id)
+        .service(post_block_v2);
 }

@@ -252,6 +252,7 @@ pub async fn run_beacon_node(config: BeaconNodeConfig, executor: ReamExecutor) {
     let network_state = network_manager.network_state.clone();
 
     let execution_engine = network_manager.beacon_chain.execution_engine.clone();
+    let p2p_sender = Arc::new(network_manager.p2p_sender.clone());
 
     let network_future = executor.spawn(async move {
         network_manager.start().await;
@@ -264,6 +265,7 @@ pub async fn run_beacon_node(config: BeaconNodeConfig, executor: ReamExecutor) {
             network_state,
             operation_pool,
             execution_engine,
+            p2p_sender,
         )
         .await
     });

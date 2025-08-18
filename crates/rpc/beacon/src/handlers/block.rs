@@ -315,3 +315,66 @@ pub async fn get_blind_block(
         _ => Ok(HttpResponse::Ok().json(BeaconVersionedResponse::new(blinded_beacon_block))),
     }
 }
+
+#[post("/beacon/blocks")]
+pub async fn post_block_v2(
+    db: Data<ReamDB>,
+    network_state: Data<Arc<NetworkState>>,
+    p2p_sender: Data<Arc<P2PSender>>,
+    req: HttpRequest,
+    body: Bytes,
+    query: Query<PublishBlockQuery>,
+) -> Result<impl Responder, ApiError> {
+    // extract headers
+    let consensus_version_header = req
+        .headers()
+        .get("Eth-Consensus-Version")
+        .ok_or_else(|| ApiError::BadRequest("Missing Eth-Consensus-Version header".into()))?;
+    let _consensus_version = consensus_version_header
+        .to_str()
+        .map_err(|_| ApiError::BadRequest("Invalid Eth-Consensus-Version header".into()))?;
+
+    // determine validation level
+    let broadcast_validation = query
+        .broadcast_validation
+        .clone()
+        .unwrap_or_else(|| "gossip".to_string());
+    if broadcast_validation != "gossip" {
+        return Err(ApiError::BadRequest(format!(
+            "Unsupported broadcast_validation level: {}",
+            broadcast_validation
+        )));
+    }
+
+    // decode JSON or SSZ into a SignedBeaconBlock (extend to SignedBlockContents as needed)
+    let content_type = req
+        .headers()
+        .get("Content-Type")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("application/json");
+    let is_ssz = content_type.starts_with("application/octet-stream");
+    let block: SignedBeaconBlock = if is_ssz {
+        ssz::Decode::decode(&mut &body[..])
+            .map_err(|_| ApiError::BadRequest("Invalid SSZ block".into()))?
+    } else {
+        serde_json::from_slice(&body)
+            .map_err(|_| ApiError::BadRequest("Invalid JSON block".into()))?
+    };
+
+    // build topic with zeroed fork digest (replace with real fork digest)
+    let fork_bytes: [u8; 32] = [0u8; 32];
+    let gossip_topic = GossipTopic {
+        fork: fork_bytes.into(),
+        kind: GossipTopicKind::BeaconBlock,
+    };
+
+    // send gossip message
+    let gossip_message = GossipMessage {
+        topic: gossip_topic,
+        data: block.as_ssz_bytes(),
+    };
+    p2p_sender.send_gossip(gossip_message);
+
+    // TODO: integrate block into chain and return 200 or 202 accordingly
+    Ok(HttpResponse::Ok())
+}
